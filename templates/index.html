@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>악취 데이터 크롤러</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+        
+        .mode-selector {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .mode-btn {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #667eea;
+            background: white;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 1em;
+        }
+        
+        .mode-btn:hover {
+            background: #f0f0f0;
+        }
+        
+        .mode-btn.active {
+            background: #667eea;
+            color: white;
+        }
+        
+        .station-selector {
+            margin-bottom: 20px;
+        }
+        
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            margin-top: 10px;
+        }
+        
+        .crawl-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .crawl-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .crawl-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .status.show {
+            display: block;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s;
+        }
+        
+        .download-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .download-btn {
+            padding: 12px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .download-btn:hover {
+            background: #218838;
+        }
+        
+        .download-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .preview-btn {
+            background: #17a2b8;
+        }
+        
+        .preview-btn:hover {
+            background: #138496;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .message {
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌬️ 악취 데이터 크롤러</h1>
+            <p>인천광역시 서구 악취 모니터링 데이터 수집</p>
+        </div>
+        
+        <div class="card">
+            <h2>크롤링 설정</h2>
+            
+            <p style="color: #666; margin-bottom: 20px;">
+                전체 17개 측정소의 데이터를 수집하여 데이터베이스에 저장합니다.<br>
+                중복 데이터는 자동으로 제외되며, 신규 데이터만 추가됩니다.
+            </p>
+            
+            <button class="crawl-btn" id="crawlBtn">전체 측정소 크롤링 시작</button>
+            
+            <div class="status" id="status">
+                <div id="statusMessage">준비 중...</div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressBar"></div>
+                </div>
+                <div id="resultMessage"></div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>데이터베이스 통계</h2>
+            <div id="stats" style="padding: 15px; background: #f8f9fa; border-radius: 8px; margin-bottom: 20px;">
+                <div style="font-size: 1.2em; margin-bottom: 10px;">
+                    총 레코드: <strong id="totalRecords">-</strong>
+                </div>
+                <div id="crawlHistory" style="font-size: 0.9em; color: #666;">
+                    크롤링 기록을 불러오는 중...
+                </div>
+            </div>
+            
+            <h2>데이터 관리</h2>
+            <div class="download-section">
+                <button class="download-btn" id="downloadCsv">전체 데이터 CSV 다운로드</button>
+                <button class="download-btn preview-btn" id="previewData">최근 데이터 미리보기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isRunning = false;
+        
+        // Load stats on page load
+        loadStats();
+        
+        function loadStats() {
+            fetch('/api/stats')
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('totalRecords').textContent = data.total_records.toLocaleString();
+                    
+                    const historyDiv = document.getElementById('crawlHistory');
+                    if (data.crawl_history && data.crawl_history.length > 0) {
+                        historyDiv.innerHTML = '<strong>최근 크롤링:</strong><br>' + 
+                            data.crawl_history.slice(0, 3).map(h => 
+                                `${h.date.split('T')[0]} ${h.date.split('T')[1].split('.')[0]} - 신규 ${h.added}개, 중복 ${h.skipped}개`
+                            ).join('<br>');
+                    } else {
+                        historyDiv.textContent = '크롤링 기록이 없습니다.';
+                    }
+                })
+                .catch(err => {
+                    console.error('Failed to load stats:', err);
+                });
+        }
+        
+        // Crawl button
+        document.getElementById('crawlBtn').addEventListener('click', async () => {
+            if (isRunning) return;
+            
+            try {
+                const response = await fetch('/api/crawl', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({})
+                });
+                
+                if (response.ok) {
+                    document.getElementById('status').classList.add('show');
+                    startStatusPolling();
+                }
+            } catch (error) {
+                alert('오류 발생: ' + error.message);
+            }
+        });
+        
+        // Poll status
+        function startStatusPolling() {
+            const interval = setInterval(async () => {
+                try {
+                    const response = await fetch('/api/status');
+                    const status = await response.json();
+                    
+                    document.getElementById('statusMessage').textContent = status.message;
+                    document.getElementById('progressBar').style.width = status.progress + '%';
+                    
+                    isRunning = status.is_running;
+                    document.getElementById('crawlBtn').disabled = isRunning;
+                    
+                    if (!status.is_running && status.progress === 100) {
+                        clearInterval(interval);
+                        loadStats();  // Reload stats
+                        
+                        const resultMsg = document.getElementById('resultMessage');
+                        resultMsg.className = 'message success';
+                        resultMsg.textContent = `✓ ${status.message}`;
+                    }
+                } catch (error) {
+                    clearInterval(interval);
+                }
+            }, 1000);
+        }
+        
+        // Download CSV
+        document.getElementById('downloadCsv').addEventListener('click', () => {
+            window.location.href = '/api/download/csv';
+        });
+        
+        // Preview data
+        document.getElementById('previewData').addEventListener('click', async () => {
+            try {
+                const response = await fetch('/api/preview?limit=100');
+                const data = await response.json();
+                
+                const preview = window.open('', '_blank');
+                preview.document.write(`
+                    <html>
+                    <head>
+                        <title>데이터 미리보기</title>
+                        <style>
+                            body { font-family: 'Malgun Gothic', sans-serif; padding: 20px; }
+                            table { border-collapse: collapse; width: 100%; }
+                            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+                            th { background-color: #667eea; color: white; }
+                            tr:nth-child(even) { background-color: #f2f2f2; }
+                        </style>
+                    </head>
+                    <body>
+                        <h1>최근 100개 레코드</h1>
+                        <table>
+                            <tr>
+                                <th>Date</th>
+                                <th>Station</th>
+                                <th>암모니아</th>
+                                <th>황화수소</th>
+                                <th>TVOC</th>
+                                <th>복합악취</th>
+                            </tr>
+                            ${data.map(r => `
+                                <tr>
+                                    <td>${r.date}</td>
+                                    <td>${r.station_id}. ${r.station_name}</td>
+                                    <td>${r.ammonia || '-'}</td>
+                                    <td>${r.hydrogen_sulfide || '-'}</td>
+                                    <td>${r.tvoc || '-'}</td>
+                                    <td>${r.complex_odor || '-'}</td>
+                                </tr>
+                            `).join('')}
+                        </table>
+                    </body>
+                    </html>
+                `);
+            } catch (error) {
+                alert('미리보기 오류: ' + error.message);
+            }
+        });
+    </script>
+</body>
+</html>
